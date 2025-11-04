@@ -1,0 +1,235 @@
+#include <iostream>
+#include <string>
+#include <limits>
+using namespace std;
+
+// Structure for each task node
+struct Task {
+    int id;
+    string title;
+    bool done;
+    Task* next;
+};
+
+// Stack Node (for deleted tasks)
+struct StackNode {
+    Task task;
+    StackNode* next;
+};
+
+// Stack class for deleted tasks
+class TaskStack {
+    StackNode* top;
+
+public:
+    TaskStack() { top = nullptr; }
+
+    void push(Task t) {
+        StackNode* newNode = new StackNode();
+        newNode->task = t;
+        newNode->next = top;
+        top = newNode;
+    }
+
+    bool pop(Task &t) {
+        if (!top) return false;
+        StackNode* temp = top;
+        t = temp->task;
+        top = top->next;
+        delete temp;
+        return true;
+    }
+
+    void viewTop() {
+        if (!top)
+            cout << "No deleted tasks!\n";
+        else
+            cout << "Recently deleted: " << top->task.id << ". " << top->task.title << endl;
+    }
+
+    bool isEmpty() { return top == nullptr; }
+
+    ~TaskStack() {
+        while (top) {
+            StackNode* temp = top;
+            top = top->next;
+            delete temp;
+        }
+    }
+};
+
+// Linked List class for active tasks
+class ToDoList {
+    Task* head;
+    int nextId;
+    TaskStack deletedTasks;
+
+public:
+    ToDoList() {
+        head = nullptr;
+        nextId = 1;
+    }
+
+    // Add new task
+    void addTask() {
+        cin.ignore(numeric_limits<streamsize>::max(), '\n'); // clear leftover newline
+        Task* newTask = new Task();
+        newTask->id = nextId++;
+        cout << "Enter task title: ";
+        getline(cin, newTask->title);
+        newTask->done = false;
+        newTask->next = nullptr;
+
+        if (!head)
+            head = newTask;
+        else {
+            Task* temp = head;
+            while (temp->next)
+                temp = temp->next;
+            temp->next = newTask;
+        }
+        cout << "✅ Task added successfully!\n";
+    }
+
+    // View all tasks
+    void viewTasks() {
+        if (!head) {
+            cout << "No tasks found!\n";
+            return;
+        }
+
+        cout << "\n--- To-Do List ---\n";
+        Task* temp = head;
+        while (temp) {
+            cout << temp->id << ". " << temp->title
+                 << " [" << (temp->done ? "Done" : "Pending") << "]\n";
+            temp = temp->next;
+        }
+    }
+
+    // Mark task as done
+    void markDone() {
+        int id;
+        cout << "Enter task ID to mark as done: ";
+        if (!(cin >> id)) {
+            handleInvalidInput();
+            return;
+        }
+
+        Task* temp = head;
+        while (temp) {
+            if (temp->id == id) {
+                temp->done = true;
+                cout << "✅ Task marked as done!\n";
+                return;
+            }
+            temp = temp->next;
+        }
+        cout << "Task not found!\n";
+    }
+
+    // Delete a task
+    void deleteTask() {
+        int id;
+        cout << "Enter task ID to delete: ";
+        if (!(cin >> id)) {
+            handleInvalidInput();
+            return;
+        }
+
+        if (!head) {
+            cout << "No tasks to delete!\n";
+            return;
+        }
+
+        Task* temp = head;
+        Task* prev = nullptr;
+
+        while (temp && temp->id != id) {
+            prev = temp;
+            temp = temp->next;
+        }
+
+        if (!temp) {
+            cout << "Task not found!\n";
+            return;
+        }
+
+        if (prev)
+            prev->next = temp->next;
+        else
+            head = temp->next;
+
+        deletedTasks.push(*temp);
+        cout << "🗑️ Task deleted and added to undo stack.\n";
+        delete temp;
+    }
+
+    // Undo last delete
+    void undoDelete() {
+        Task t;
+        if (deletedTasks.pop(t)) {
+            Task* newTask = new Task(t);
+            newTask->next = head;
+            head = newTask;
+            cout << "♻️ Undo successful! Restored task: " << t.title << endl;
+        } else {
+            cout << "No deleted tasks to undo!\n";
+        }
+    }
+
+    // View last deleted task
+    void viewLastDeleted() {
+        deletedTasks.viewTop();
+    }
+
+    // Helper to clear invalid input
+    void handleInvalidInput() {
+        cout << "⚠️ Invalid input! Please enter a number.\n";
+        cin.clear();
+        cin.ignore(numeric_limits<streamsize>::max(), '\n');
+    }
+
+    ~ToDoList() {
+        while (head) {
+            Task* temp = head;
+            head = head->next;
+            delete temp;
+        }
+    }
+};
+
+int main() {
+    ToDoList todo;
+    int choice = 0;
+
+    do {
+        cout << "\n===== TO-DO LIST (Linked List + Stack) =====\n";
+        cout << "1. Add Task\n";
+        cout << "2. View Tasks\n";
+        cout << "3. Mark Task as Done\n";
+        cout << "4. Delete Task\n";
+        cout << "5. Undo Last Delete\n";
+        cout << "6. View Recently Deleted Task\n";
+        cout << "7. Exit\n";
+        cout << "Enter your choice: ";
+
+        if (!(cin >> choice)) {
+            todo.handleInvalidInput();
+            continue;
+        }
+
+        switch (choice) {
+            case 1: todo.addTask(); break;
+            case 2: todo.viewTasks(); break;
+            case 3: todo.markDone(); break;
+            case 4: todo.deleteTask(); break;
+            case 5: todo.undoDelete(); break;
+            case 6: todo.viewLastDeleted(); break;
+            case 7: cout << "👋 Exiting program... Goodbye!\n"; break;
+            default: cout << "⚠️ Invalid choice! Try again.\n";
+        }
+    } while (choice != 7);
+
+    return 0;
+}
